@@ -1,0 +1,2 @@
+add_subdirectory(TritonMarsGPUToLLVM)
+add_subdirectory(TritonMarsGPUTransforms)
