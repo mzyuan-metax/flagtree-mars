@@ -1,0 +1,9 @@
+# device: Mars GPU (X-series model withheld per repo hygiene)
+# triton 3.6.0 | torch 2.13.1+torch2.13.1-hpcc3.10.2.6 | repeat=3 (best-of)
+[FlagTree] Warning: Failed to load Nvidia Hint Handler: No module named 'triton.backends.nvidia'
+BENCH vector_add_f32_16M: triton 0.161 ms (1250.6 GB/s) | torch(hcPyTorch) 0.151 ms (1333.5 GB/s) | ratio(torch/triton) 0.94x
+BENCH matmul_float16_1024: triton 0.081 ms (26.67 TFLOPS) | torch.matmul(hcBLAS) 0.040 ms (54.33 TFLOPS) | ratio(torch/triton) 0.49x
+BENCH matmul_float16_2048: triton 0.801 ms (21.45 TFLOPS) | torch.matmul(hcBLAS) 0.128 ms (134.28 TFLOPS) | ratio(torch/triton) 0.16x
+BENCH matmul_bfloat16_2048: triton 0.780 ms (22.01 TFLOPS) | torch.matmul(hcBLAS) 0.131 ms (131.30 TFLOPS) | ratio(torch/triton) 0.17x
+BENCH softmax_f32_4096x1024: triton 0.069 ms (486.9 GB/s) | torch.softmax(hcPyTorch) 0.047 ms (709.6 GB/s) | ratio(torch/triton) 0.69x
+# DONE
