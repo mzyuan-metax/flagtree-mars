@@ -1,0 +1,65 @@
+== ht-smi (pre-run) ==
+| Process:                                                                        |
+|  GPU                    PID         Process Name                 GPU Memory     |
+|                                                                  Usage(MiB)     |
+|=================================================================================|
+|  no process found                                                               |
++---------------------------------------------------------------------------------+
+
+End of Log
+
+===== test_ops.py =====
+[FlagTree] Warning: Failed to load Nvidia Hint Handler: No module named 'triton.backends.nvidia'
+RESULT vector_add_float32: PASS | max|diff|=0.000e+00
+RESULT vector_add_float16: PASS | max|diff|=0.000e+00
+RESULT vector_add_bfloat16: PASS | max|diff|=0.000e+00
+RESULT relu_f32: PASS | max|diff|=0.000e+00 (expect bit-exact)
+RESULT sum_reduction_f32: PASS | max|diff|=1.297e-04 rel=1.256e-06
+RESULT max_reduction_f32: PASS | max|diff|=0.000e+00 (expect bit-exact)
+RESULT matmul_float16: PASS | max|diff|=1.144e-04 rel=1.115e-06
+RESULT matmul_bfloat16: PASS | max|diff|=8.392e-05 rel=8.176e-07
+RESULT softmax_f32: PASS | max|diff|=3.725e-09
+RESULT atomic_add_f32: PASS | max|diff|=1.488e-04 (order-nondeterministic, loose tol)
+RESULT transpose_store_gap_tracking: PASS | KI-FT-01 confirmed: max|diff|=6.258e+00 mismatched=523776/524288 (❌ trans-store unsupported; see mars/docs/KNOWN-ISSUES.md)
+RESULT mathlib_builtin_f32: PASS | max|diff|=0.000e+00 rel=0.000e+00
+RESULT libdevice_extern_f32: PASS | max|diff|=0.000e+00 rel=0.000e+00
+SUMMARY test_ops 13/13 PASS
+
+===== test_api.py =====
+RESULT api_version: PASS | triton.__version__=3.6.0 (FlagTree 0.5.0 baseline, triton 3.6.0 lineage)
+RESULT api_libtriton_mars: PASS | triton._C.libtriton.mars OK; missing attrs: none
+RESULT api_backends_list: PASS | triton.backends.backends=['mars'] (wheel packages mars only)
+RESULT api_knobs_mars: PASS | use_hpcc=True htcc=/opt/hpcc/htgpu_llvm/bin/htcc mlir_opt=<site-packages>/triton/backends/mars/bin/mlir-opt (exists: htcc=True mlir_opt=True)
+RESULT api_driver: PASS | active driver=HpccDriver (triton.backends.mars.driver)
+RESULT api_target: PASS | target=GPUTarget(backend='hpcc', arch=80, warp_size=64)
+RESULT api_backend_supports_target: PASS | supports hpcc=True, rejects cuda=False
+RESULT api_compile_stages: PASS | ttir->ttgir->mlir->llir->hcfatbin stages; missing: none
+RESULT api_options: PASS | HPCCOptions fields=['allowed_dot_input_precisions', 'arch', 'backend_name', 'cluster_dims', 'debug', 'default_dot_input_precision', 'deprecated_fp8_dot_operand_dtypes', 'enable_fp_fusion']...; missing: none
+RESULT api_entry_point: PASS | flagtree dist entry_points=['mars'] (wheel packs mars only)
+[FlagTree] Warning: Failed to load Nvidia Hint Handler: No module named 'triton.backends.nvidia'
+RESULT api_jit_warmup: PASS | warmup -> CompiledKernel; asm stages=['hcfatbin', 'llir', 'mlir', 'source', 'ttgir', 'ttir']
+RESULT api_jit_run: PASS | post-warmup run max|diff|=0.000e+00
+RESULT api_target_info: PASS | is_cuda=True is_hpcc=True is_hip=False (hpcc treated as cuda semantics)
+RESULT api_module_map: PASS | libdevice module map -> triton.language.extra.cuda.libdevice (exp/rsqrt present)
+RESULT api_mathlib_bc: PASS | ext_hpcc_mathlib.bc at <site-packages>/triton/backends/mars/lib/ext_hpcc_mathlib.bc (exists=True)
+RESULT api_logger: PASS | triton.backends.mars.logger importable (optional launch trace)
+RESULT api_autotune: PASS | multi-config autotune run max|diff|=0.000e+00
+RESULT api_compile_astsource: PASS | triton.compile(ASTSource, GPUTarget hpcc) -> metadata ok, hcfatbin in asm
+RESULT api_do_bench: PASS | triton.testing.do_bench -> 0.013 ms
+RESULT api_fp8_cast: PASS | fp8e4nv cast bitwise-equal to torch cast (conversion path; fp4 path separate, KI-FT-03)
+SUMMARY test_api 20/20 PASS
+
+===== test_backend_guard.py =====
+RESULT guard_flagtree_backend_convention: PASS | FLAGTREE_BACKEND=mars convention: triton/backends/mars package + HPCCBackend + HpccDriver importable; setup.py maps it to TRITON_CODEGEN_BACKENDS + entry point
+RESULT guard_wheel_mars_only: PASS | runtime backends=['mars']; packaged backend dirs=['mars'] (nvidia/amd co-built into libtriton, not packaged)
+RESULT guard_nvidia_amd_boundary: PASS | import triton.backends.nvidia -> MODULE-NOT-FOUND: No module named 'triton.backends.nvidia' (expected: not packaged)
+RESULT guard_use_hpcc_true: PASS | HPCC_PATH=/opt/hpcc -> use_hpcc True, htcc resolved (rc=0) USE-HPCC-TRUE
+RESULT guard_use_hpcc_guard_false: PASS | HPCC_PATH=/nonexistent -> use_hpcc False, toolchain paths None (rc=0) USE-HPCC-FALSE
+RESULT guard_campat_default: PASS | TRITON_DISABLE_CUDA_CAMPAT=0 -> is_cuda() and is_hpcc() both True (rc=0) CAMPAT-DEFAULT
+RESULT guard_campat_fallback: PASS | TRITON_DISABLE_CUDA_CAMPAT=1 -> is_cuda() False, is_hpcc() True (rc=0) CAMPAT-FALLBACK
+RESULT guard_dist_not_integrated: PASS | distributed guarded in compiler.py: enable_dist=False (libtriton.distributed present: False)
+RESULT guard_hctle_not_ported: PASS | hctle guarded in compiler.py: enable_hctle=False (libtriton.hctle present: False)
+SUMMARY test_backend_guard 9/9 PASS
+
+===== RUNNER SUMMARY =====
+OVERALL: ALL SUITES PASS
