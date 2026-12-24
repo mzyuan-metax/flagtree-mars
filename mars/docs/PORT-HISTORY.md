@@ -32,3 +32,4 @@ KI-FT-03（fp4_to_fp_scaled 未专项验证，⏳ 状态）。转支持时在此
 | 2026-12-25 | ① 项目技能 | `mars-hpcc-flagtree` | 功能测试闭环口径（mars/tests 三套件 42 项）；KI-FT-01 trans-store 缺口定界方法（上游规范 kernel + 双安装交叉 + dot 操作数路径对照）；entry point 系统站点包泄漏定性口径（dist-local entry_points.txt）；wheel mars-only 打包核验方法；技能稿 `skill-update-SKILL.md` 双写待 lead 执行 |
 | 2026-12-25 | ② 平台技能 | `mars-hpcc-triton` / `mars-hpcc-dev-frameworks` | hcTriton/mars codegen 血统在 tl.trans 独立 store 路径的缺口（ConvertLayout dot 管线外重排缺失方向）——跨 triton-mars/flagtree-mars 两项目复现，达 ≥2 项目晋升条件，候选写入平台技能「待验证/已知缺口」 |
 | 2026-12-25 | ③ 项目规范技能 | `mars-hpcc-github` | 能力缺口的 xfail 跟踪用例范式（缺口存在=PASS 跟踪、缺口消失=FAIL 告警走转支持）作为四态机制的 runner 落地形态；建议总规范收录（待用户审批，§0.11 审批闸） |
+| 2026-12-25 | ② 平台技能 | `mars-hpcc-offline-build` / `mars-hpcc-github` §9 | 浅克隆仓库 tag 卫生教训：规范化重写后本地 tag 可能仍指旧提交——force-push tag 前必须先 `git rev-parse <tag>^{commit}` 与远端 `ls-remote` 比对 SHA（本次 Gitee tag 误推旧提交后即时回正）；§9.12 的浅克隆变体 |
