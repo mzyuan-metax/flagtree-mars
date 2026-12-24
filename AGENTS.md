@@ -53,7 +53,7 @@ third_party/mars/
 
 | 项 | 厂商 wheel | 本树 | 说明 |
 |---|---|---|---|
-| mars 后端 python | compiler.py/driver.py 早期快照 | 更新一代（含 launch 路径 `Py_DECREF` 泄漏修复、`launch_pdl`/`extra_options` 选项、cap 87→89 映射） | 行为差异仅涉及 cap 86/89 与可选特性；X201（cap 80）路径等价 |
+| mars 后端 python | compiler.py/driver.py 早期快照 | 更新一代（含 launch 路径 `Py_DECREF` 泄漏修复、`launch_pdl`/`extra_options` 选项、cap 87→89 映射） | 行为差异仅涉及 cap 86/89 与可选特性；Mars GPU（cap 80）路径等价 |
 | mars 代码位置 | `backends/mars/lib/marsTritonPlugin.so`（dlopen 插件） | 静态链入 `libtriton.so` | triton-mars 已验证形态；功能等价 |
 | hctle/TLE | 有（plugin so + `language/extra/hpcc/hctle`） | 无（compiler.py 条件导入守卫） | 已知限制，见 §5 |
 | libtriton 组成 | nvidia+amd+mars(+hctle) | nvidia+amd+mars | 一致（除 hctle） |
@@ -91,7 +91,7 @@ $VENV/bin/python -m pip wheel . --no-deps --no-build-isolation -w ~/flagtree-whe
 - tle 的 lit 测试依赖 triton-opt 等工具（mars 构建不建 bin/），已按工具可用性门控。
 - 长构建用 `nohup setsid ... &` detach + 日志轮询；`pkill -f` 小心匹配到自身会话命令行。
 
-## 4. 真卡验证（Mars X201，HPCC SDK 3.10.2.6）
+## 4. 真卡验证（Mars GPU，HPCC SDK 3.10.2.6）
 
 验证脚本：仓库外 `flagtree_verify.py`（vector-add f32/f16/bf16、sum-reduction、matmul fp16/bf16、
 softmax、atomic-add；参考值 = torch eager）。运行环境：隔离 venv（`--system-site-packages` + site-packages
@@ -105,7 +105,7 @@ import 级：`triton 3.6.0`、`triton._C.libtriton.mars` OK、`knobs.mars.use_hp
 target `GPUTarget(backend='hpcc', arch=80, warp_size=64)`；无 `TRITON_BACKENDS_IN_TREE`
 环境变量亦可发现后端（entry point 防御性跳过的回归点）。
 
-kernel 级（X201 真卡，与厂商 wheel 同机同脚本对照；参考值=torch eager）：
+kernel 级（Mars GPU 真卡，与厂商 wheel 同机同脚本对照；参考值=torch eager）：
 
 | 用例 | 厂商 wheel | 自产 wheel | 结论 |
 |---|---|---|---|
@@ -128,8 +128,55 @@ wheel 文件清单 vs 厂商（125 vs 135）：
   `language/extra/hpcc/hctle/*`（hctle python 层，见 §5 已知限制）。
 - METADATA（Name/Version/Summary/Home-page/Author）与 entry_points 与厂商逐项一致。
 
+### 4.1 功能测试闭环（2026-12-25，mars/tests/ 入库套件）
+
+入库测试套件 `mars/tests/`（一键 `bash mars/tests/run_all.sh`；用法与判读见
+`mars/docs/test-suite-usage.md`）：
+
+| 套件 | 项数 | 结果（2026-12-25 真卡实跑） |
+|---|---|---|
+| `test_ops.py` 算子族 | 13 | 13/13 PASS（含 transpose 缺口 xfail 跟踪用例） |
+| `test_api.py` 公开 API 面 | 20 | 20/20 PASS |
+| `test_backend_guard.py` 插件约定与守卫 | 9 | 9/9 PASS |
+| **合计** | **42** | **42/42 PASS，OVERALL: ALL SUITES PASS** |
+
+- 原始日志：`mars/reports/realcard-run-2026-12-25.log`；四态清单：
+  `mars/reports/ops-coverage.md`（算子 12/15=80%）、`mars/reports/api-coverage.md`
+  （API 23/27=85.2%）；初判项（算子 1 + API 2）不计分母，登记
+  `mars/docs/KNOWN-ISSUES.md`。
+- **Runner 可复现门禁**：`run_all.sh` 写完/改动后已实跑验证（最终版 42/42）；
+  仓库根相对路径自检（`$HERE/../..` 须含 setup.py + python/triton，失败 rc=4）。
+- 新发现（本轮）：**KI-FT-01 tl.trans 独立 store 缺口**——上游规范 kernel
+  （`test_core.py::test_transpose` 模式）在 mars 后端结果错乱；flagtree/triton-mars
+  双安装交叉实证为后端血统级缺口（非合并回归）；`tl.dot` 内 trans 正常
+  （rel 5.6e-07）。详见 `mars/docs/KNOWN-ISSUES.md` + `mars/tests/diag_transpose_gap.py`。
+- 插件约定/守卫行为实证：`FLAGTREE_BACKEND=mars` 运行时表现（backend 包 + entry point +
+  HPCCBackend/HpccDriver）、USE_HPCC 守卫双态（HPCC_PATH 在/不在 → use_hpcc True/False +
+  工具链路径解析/None）、`TRITON_DISABLE_CUDA_CAMPAT` 回退双态、wheel mars-only 打包边界
+  （nvidia/amd 运行时不可导入）、hctle/dist 守卫态——全部经 `test_backend_guard.py` 固化。
+- 环境口径注意：测试 venv 以 `--system-site-packages` 自兄弟 venv 创建时，全局
+  entry_points 扫描会混入兄弟 triton-mars 发行版的 amd/nvidia 项（KI-FT-02）；
+  打包口径核验用 flagtree dist-local `entry_points.txt`（仅 mars），运行时后端发现
+  不受影响（防御性跳过，仍 `['mars']`）。
+
+### 4.2 性能基线（2026-12-25）
+
+`mars/benchmarks/bench_kernels.py` vs torch 设备侧（SDK 库路径：hcBLAS/hcPyTorch）
+同口径对照；台账与优化空间评估见 `mars/PERF.md`，原始数据
+`mars/benchmarks/raw-2026-12-25-run1.log`。要点：elementwise/softmax 达 SDK 路径
+0.69–0.94x；GEMM 面基准 kernel 为教学式固定 tile（0.16–0.49x vs hcBLAS），
+优化空间（autotune/pipeline/dispatch）已登记，基线不是上限。
+
 ## 5. 已知限制
 
+- **tl.trans 独立 store 路径结果错乱（KI-FT-01，2026-12-25 功能测试发现）**：
+  load→`tl.trans`→store（非 dot 操作数）时值未按转置重排（以源 layout 顺序落位）；
+  上游规范 kernel（`test_core.py::test_transpose`）亦复现；flagtree/triton-mars
+  双安装交叉实证为 mars 后端血统级缺口（ConvertLayout dot 管线外重排缺失方向），
+  非 FlagTree 合并回归；`tl.dot(a, tl.trans(b))` 操作数路径正常（rel 5.6e-07）。
+  规避：转置经 dot 操作数路径 / store 索引承担转置语义 / host 侧 `torch.t()`。
+  跟踪：xfail 用例 `test_ops.py::transpose_store_gap_tracking` + 诊断
+  `mars/tests/diag_transpose_gap.py`；详见 `mars/docs/KNOWN-ISSUES.md`。
 - **hctle/TLE 未移植**：厂商 wheel 含 hctle 方言/passes（`marsTritonPlugin.so` 内）与
   `triton/language/extra/hpcc/hctle` python 层；本树 compiler.py 对 hctle 为条件导入（缺失时跳过
   相关 passes），基础编译路径不依赖。TLE tile 扩展类 kernel 不在当前支持范围。
@@ -146,3 +193,16 @@ wheel 文件清单 vs 厂商（125 vs 135）：
 - `.github/` 已移除（防 CI/dependabot 噪音）。
 - `third_party/mars/backend/bin/`（mlir-opt 构建期拷贝）已入 `.gitignore`。
 - 上游 `.gitignore` 原忽略 `AGENTS.md`；本 fork 选择入库（运维文档随树发布），已移除该忽略条目。
+- GPU 型号全树零出现（X 系型号 → 泛称 Mars GPU；本轮已清除历史遗留 3 处）。
+- 真机内部路径/venv 名不入仓（环境口径泛化；原始日志中 site-packages 路径以
+  `<site-packages>` 占位）。
+
+## 7. 审计记录
+
+> 审计过程记录只入本节或 ledger（`mars/docs/PORT-HISTORY.md`），不入 README。
+
+| 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
+|---|---|---|---|---|---|
+| 2026-12-25 | 推送前全树红线（audit.sh） | flagtree-mars main（含 mars/ 扩展） | PASS（六项检查零命中；首跑 1 命中=审计记录自身复述型号字面，已改写后重扫通过） | 首跑命中为记录文本自引（非内容泄露） | 已修复并重扫通过；推送前复跑确认 |
+| 2026-12-25 | 历史遗留 X 系型号自查 | AGENTS.md（3 处含 X 系型号字面的「Mars」标题/表注） | 真命中（§0.6 全树禁型号） | 非误报 | 已清除（→ Mars GPU 泛称）；README 重写时同步规避；审计记录自身亦不得复述型号字面 |
+| 2026-12-25 | 原始日志卫生自查 | reports/benchmarks 原始数据 | 设备名行含 GPU 型号、venv 路径含内部路径 | 非误报 | 已脱敏（Mars GPU / `<site-packages>` 占位） |

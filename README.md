@@ -1,42 +1,90 @@
 # flagtree-mars
 
-## 概述
+[中文版](README_CN.md)
 
-FlagTree 是 fork 自 triton-lang/triton 的多 AI 芯片统一编译器，提供 Triton 风格的
-编程接口与多后端编译管线。本仓库是其 Mars HTHPCC（hpcc）源码集成版：保持 FlagTree
-编译器核心与接口，以 `USE_HPCC` 守卫三方合并方式集成第一方 `mars` codegen 后端，
-完成到 hpcc 工具链（`htcc` 编译器 + MLIR/LLVM）的适配，并已在真实 Mars GPU 上完成
-编译与功能验证。
+## 1. Overview
 
-> 上游源：[flagos-ai/FlagTree](https://github.com/flagos-ai/FlagTree)（MIT）。
-> **Mars 版本**：`flagtree0.5.0-hpcc3.10.2.6`——
-> 本仓发布版本标识；其余版本线信息见 tags 与 [AGENTS.md](AGENTS.md)。
+FlagTree is a unified compiler for multiple AI chips forked from triton-lang/triton,
+providing a Triton-style programming interface and a multi-backend compilation
+pipeline. This repository is its Mars HTHPCC (hpcc) source-integrated edition: it
+keeps the FlagTree compiler core and interfaces, integrates the first-party `mars`
+codegen backend through a `USE_HPCC`-guarded three-way merge, and completes the
+adaptation to the hpcc toolchain (`htcc` compiler + MLIR/LLVM), with compilation
+and functional verification done on real Mars GPUs.
 
-## 特性
+> Upstream source: [flagos-ai/FlagTree](https://github.com/flagos-ai/FlagTree) (MIT).
 
-**支持**：
-- FlagTree 编译器核心 + 第一方 `mars` codegen 后端（`FLAGTREE_BACKEND=mars` 启用）
-- 完整 JIT 编译链：ttir → ttgir → MLIR → mlir-opt → LLIR → `htcc` → hcfatbin
-- 真卡验证覆盖的 kernel 面：vector-add（f32/f16/bf16）、sum-reduction、matmul
-  （fp16/bf16）、softmax、atomic-add；确定性 kernel 与 torch eager 参考位级一致
-- hpcc target 按 cuda 语义处理（`TRITON_DISABLE_CUDA_CAMPAT=1` 可回退）
+### Versions
 
-**不支持 / 已知限制**：
-- hctle/TLE 未移植：TLE tile 扩展类 kernel 不在当前支持范围（基础编译路径不依赖）
-- pyhtshmem / triton_dist 未集成（dist 相关代码路径为守卫态）
-- `fp4_to_fp_scaled` 已并入但未做真卡专项验证
-- mars 后端静态链入 `libtriton.so`（非独立插件 so 形态，功能等价）
-
-**分支与版本特性**：
-
-| 分支 | 版本 | 特性要点 |
+| Branch | Version | Highlights |
 |---|---|---|
-| `main` | 0.5.0 | FlagTree 编译器核心 + mars codegen 后端三方合并集成，真卡 8/8 验证 |
+| `main` | 0.5.0 | FlagTree compiler core + `mars` codegen backend three-way-merge integration; realcard functional suite 42/42; tag `v0.5.0` |
 
-## 编译
+> Version line and release identifiers (incl. SDK version) live in [AGENTS.md](AGENTS.md)
+> and tags; this section records upstream versions only — no SDK version numbers appear
+> anywhere in this README.
 
-前置条件：HPCC SDK、mars_llvm 开发包（LLVM/MLIR，含 `bin/mlir-opt`）、Python venv；
-完整环境与依赖见 AGENTS.md。
+## 2. Features
+
+**Supported**:
+- FlagTree compiler core + first-party `mars` codegen backend (enabled via
+  `FLAGTREE_BACKEND=mars` plugin convention)
+- Full JIT compilation chain: ttir → ttgir → MLIR → mlir-opt → LLIR → `htcc` → hcfatbin
+- Realcard-verified operator families: elementwise (f32/f16/bf16), block reductions,
+  matmul (fp16/bf16 `tl.dot`), row-wise softmax, atomic-add, `tl.trans` inside `tl.dot`,
+  math-library mapping (`tl.math` builtins + libdevice externals); deterministic kernels
+  bit-exact vs torch eager references
+- hpcc runtime driver (HpccDriver over hc_runtime); hpcc target handled with cuda
+  semantics (`TRITON_DISABLE_CUDA_CAMPAT=1` fallback switch)
+- Public API surface: `triton.jit` / autotune / low-level `triton.compile` (ASTSource +
+  GPUTarget) / benchmarking tools (`triton.testing.do_bench`) / fp8e4nv dtype cast
+
+**Not supported / known limitations**:
+- `tl.trans`/`tl.permute` standalone store path (ConvertLayout gap outside the dot
+  pipeline; trans-inside-dot works) — tracked as KI-FT-01 with an xfail test case
+- hctle/TLE not ported (deliberate cut; base compile path does not depend on it)
+- pyhtshmem / triton_dist not integrated (deliberate cut; guarded code paths)
+- `fp4_to_fp_scaled` merged but not realcard-verified yet (provisional, pending deep dive)
+- nvidia/amd backends are co-built into libtriton (dialect linking) but not packaged
+  in the wheel (mars-only); proton profiler not built
+- mars backend statically linked into `libtriton.so` (not a separate plugin `.so`;
+  functionally equivalent)
+
+## 3. Functionality
+
+- Write Triton-style GPU kernels in Python and compile them for Mars GPUs through the
+  mars codegen backend
+- JIT execution with on-device cache; multi-config autotune with config selection
+- Low-level compile API (`ASTSource`/`GPUTarget`) and benchmarking utilities
+
+**Test coverage** (categories this project involves; others not listed):
+
+| Category | Coverage | List |
+|---|---|---|
+| Operators | 12/15 (80%) | [ops-coverage.md](mars/reports/ops-coverage.md) |
+| Function APIs | 23/27 (85.2%) | [api-coverage.md](mars/reports/api-coverage.md) |
+
+> Provisional-unsupported items (1 operator + 2 APIs) are excluded from denominators
+> and tracked in the lists. Unsupported items with concrete reasons are itemized in
+> each list file; per-item data and method in [AGENTS.md](AGENTS.md).
+
+## 4. Prompt
+
+Copy the prompt below to an AI agent (full version and constraints in
+[mars/PROMPT.md](mars/PROMPT.md)):
+
+```text
+Install and verify FlagTree (flagtree-mars) on a Mars HTHPCC real machine,
+reporting each step and stopping on first failure:
+1. Check environment: GPU driver / HTHPCC SDK presence;
+2. Get sources: git clone https://github.com/mzyuan-metax/flagtree-mars.git;
+3. Build: FLAGTREE_BACKEND=mars with LLVM_SYSPATH set, build the flagtree wheel;
+4. Install: pip install the built wheel into an isolated venv;
+5. Verify: bash mars/tests/run_all.sh (expect all suites PASS), then run a
+   minimal Triton kernel (vector-add) against a torch reference.
+```
+
+## 5. Build
 
 ```bash
 export FLAGTREE_BACKEND=mars TRITON_OFFLINE_BUILD=1 LLVM_SYSPATH=$HOME/mars_llvm
@@ -45,24 +93,71 @@ cp -f $LLVM_SYSPATH/bin/mlir-opt third_party/mars/backend/bin/
 python -m pip wheel . --no-deps --no-build-isolation -w dist
 ```
 
-完整构建环境、依赖与实机注意事项见 [AGENTS.md](AGENTS.md)。
+> Detailed steps, environment and caveats: [mars/QUICK_START.md](mars/QUICK_START.md);
+> dependencies: section 8.
 
-## 验证
+## 6. Verify
 
-验证脚本 `flagtree_verify.py` 随仓库外环境提供（运行方式见 [AGENTS.md](AGENTS.md) 真卡验证节）。
+```bash
+bash mars/tests/run_all.sh
+# expected tail: SUMMARY test_ops 13/13 PASS / SUMMARY test_api 20/20 PASS /
+#                SUMMARY test_backend_guard 9/9 PASS / OVERALL: ALL SUITES PASS
+```
 
-测试条件：Mars GPU 真卡；基础验证套件 8/8 通过，确定性 kernel 与参考实现位级一致
-（atomic-add 为预期非确定、容差内一致）；逐项测试数据在 AGENTS.md。
+> Detailed conditions and usage: [mars/QUICK_START.md](mars/QUICK_START.md) and
+> [mars/docs/test-suite-usage.md](mars/docs/test-suite-usage.md); itemized lists under
+> [mars/reports/](mars/reports/).
 
-## 运行
+## 7. Run (Demo)
 
-部署、Demo、模型与算子性能信息见 [AGENTS.md](AGENTS.md)。
+```python
+import torch, triton, triton.language as tl
 
-## Release 情况
+@triton.jit
+def add_kernel(x_ptr, y_ptr, o_ptr, n, BLOCK: tl.constexpr):
+    pid = tl.program_id(0)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    m = offs < n
+    tl.store(o_ptr + offs, tl.load(x_ptr + offs, mask=m)
+             + tl.load(y_ptr + offs, mask=m), mask=m)
 
-各版本以 tag 发布，预编译 wheel 见附件；见 [Releases](../../releases) 页。
-许可与引用：见 [LICENSE](LICENSE)（MIT，triton 血统：Copyright 2018-2020 Philippe Tillet /
-Copyright 2020-2022 OpenAI；FlagTree 上游 MIT）；若对您的研究有帮助，请引用原始工作。
+n = 1 << 20
+x, y = torch.randn(n, device="cuda"), torch.randn(n, device="cuda")
+o = torch.empty_like(x)
+add_kernel[(triton.cdiv(n, 1024),)](x, y, o, n, BLOCK=1024)
+torch.cuda.synchronize()
+assert torch.equal(o, x + y)
+```
+
+> `HPCC_PATH` must be exported before importing torch. No standalone demo cases
+> (no `mars/samples/`); more usage in [mars/QUICK_START.md](mars/QUICK_START.md).
+> Performance baselines: [mars/PERF.md](mars/PERF.md).
+
+## 8. Requirements
+
+**Hardware**: Mars GPU.
+
+**Software baseline**: HTHPCC SDK ≥ 3.10.2.6 (minimum constraint; exact build
+environment in [AGENTS.md](AGENTS.md)); Mars driver prerequisites apply.
+
+**Key dependencies** (exact pins in the dependency file; install via
+`mars/scripts/install_deps.sh`):
+
+| Dependency | Version | Notes |
+|---|---|---|
+| torch | 2.13.1 (mars-stack hcPyTorch build) | kernel references + device runtime |
+| Python | 3.12 | venv for wheel build/test |
+| flagtree | this repo's wheel | provides the `triton` module with the mars backend |
+
+Dependency file: [mars/requirements.txt](mars/requirements.txt).
+
+## 9. Release status
+
+Each version is released as a tag (currently `v0.5.0`) with the prebuilt wheel
+attached; see the [Releases](../../releases) page.
+License & citation: see [LICENSE](LICENSE) (MIT; triton lineage: Copyright 2018-2020
+Philippe Tillet / Copyright 2020-2022 OpenAI; FlagTree upstream MIT); please cite
+the original work if it helps your research.
 
 ## Disclaimer / 免责声明
 

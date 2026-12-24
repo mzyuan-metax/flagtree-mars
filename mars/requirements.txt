@@ -1,0 +1,21 @@
+# requirements.txt — Python 依赖（单一事实源）
+
+> 精确版本；与真机环境快照（ENV.md）一致。离线安装：
+> `bash mars/scripts/install_deps.sh`（pip --no-index --find-links wheelhouse）。
+> 上游已有的依赖清单（setup.py / pyproject.toml）保留在原位，本文件只列
+> 本项目移植验证新增/锁定的依赖。
+
+# --- 运行时核心（真机已装版本） ---
+torch==2.13.1          # mars 栈 hcPyTorch 构建（kernel 参考实现 + 设备运行时）
+flagtree==0.5.0+mars3.10.2.6   # 本仓构建产物（提供 triton 模块；SDK 版本随构建环境）
+
+# --- 测试/基准运行依赖 ---
+numpy>=1.26            # 参考实现辅助（测试套件本身仅依赖 torch）
+einops>=0.8            # FlagTree 核心可选依赖
+pyyaml>=6.0            # FlagTree 核心可选依赖
+
+# --- 构建期（仅从源码构建 wheel 时需要） ---
+# cmake>=3.20
+# ninja>=1.11
+# pybind11>=2.12
+# 构建工具经 venv site-packages 桥接可见；构建方法见 QUICK_START.md
